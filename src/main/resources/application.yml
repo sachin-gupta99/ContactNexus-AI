@@ -1,0 +1,99 @@
+spring:
+  application:
+    name: contactnexus-ai
+
+  # ---------------------------------------------------------------------------
+  # AWS SSM Parameter Store
+  # Every parameter under a path becomes a Spring property; ?prefix= maps it
+  # onto the property Spring AI / Spring Boot already understands:
+  #   /ContactNexus/ai/groq/api-key        -> spring.ai.openai.api-key
+  #   /ContactNexus/ai/rabbitmq/addresses  -> spring.rabbitmq.addresses
+  # Values imported here win over the defaults further down this file.
+  # Spring Cloud AWS fails on errors (access denied, bad region) but NOT on an
+  # empty or misspelled path, so ParameterStoreGuard stops startup when a
+  # required parameter is missing. For a local run without AWS, set
+  # SPRING_CLOUD_AWS_PARAMETERSTORE_ENABLED=false plus GROQ_API_KEY and
+  # RABBITMQ_ADDRESSES (see README).
+  # https://docs.awspring.io/spring-cloud-aws/docs/4.2.2/reference/html/index.html#spring-cloud-aws-parameter-store
+  # ---------------------------------------------------------------------------
+  config:
+    import:
+      - "aws-parameterstore:/ContactNexus/ai/groq/?prefix=spring.ai.openai."
+      - "aws-parameterstore:/ContactNexus/ai/rabbitmq/?prefix=spring.rabbitmq."
+
+  cloud:
+    aws:
+      # Credentials come from the default provider chain (env vars on Render,
+      # ~/.aws/credentials locally, an IAM role on ECS/EC2).
+      parameterstore:
+        # Pinned on purpose instead of following AWS_REGION: the ContactNexus
+        # parameters live in ap-south-1, while AWS_REGION may point elsewhere
+        # (e.g. us-east-1 for Bedrock).
+        region: ${SSM_REGION:ap-south-1}
+
+  # ---------------------------------------------------------------------------
+  # Groq via Spring AI's OpenAI client (Groq exposes an OpenAI-compatible API)
+  # https://docs.spring.io/spring-ai/reference/2.0/api/chat/groq-chat.html
+  # ---------------------------------------------------------------------------
+  ai:
+    model:
+      # Groq only does chat here; embeddings will come from a separate provider.
+      chat: openai
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none
+    openai:
+      base-url: https://api.groq.com/openai/v1
+      # Local fallback only; the SSM parameter overrides it.
+      api-key: ${GROQ_API_KEY:}
+      chat:
+        # Production models: https://console.groq.com/docs/models
+        model: ${GROQ_CHAT_MODEL:llama-3.3-70b-versatile}
+        # Low temperature: the agent mostly answers from data and calls tools.
+        temperature: 0.3
+
+  # ---------------------------------------------------------------------------
+  # RabbitMQ. The connection is a single amqp(s):// URI from SSM, e.g.
+  #   amqps://user:password@host/vhost   (CloudAMQP gives you exactly this)
+  # amqps:// switches TLS on automatically.
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    addresses: ${RABBITMQ_ADDRESSES:amqp://guest:guest@localhost:5672}
+    listener:
+      simple:
+        prefetch: 10
+        # A message that still fails after the retries below is rejected
+        # without requeue, so it goes to the dead-letter queue instead of looping.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2s
+          multiplier: 2
+          max-interval: 10s
+
+# Topology this service consumes. Exchanges are shared with ContactNexus-Service;
+# the queues belong to this service.
+app:
+  messaging:
+    exchange: contactnexus.events
+    contact-changes-queue: ai.contact-changes
+    contact-changes-routing-key: "contact.#"
+    dead-letter-exchange: contactnexus.events.dlx
+    contact-changes-dlq: ai.contact-changes.dlq
+
+server:
+  port: ${PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
