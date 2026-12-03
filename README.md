@@ -68,13 +68,17 @@ Connection: `spring.rabbitmq.addresses` from Parameter Store. An `amqps://` URI 
 Topology ([`RabbitMQConfig`](src/main/java/com/sachingupta/contactnexus/ai/config/RabbitMQConfig.java), names in `app.messaging.*`):
 
 ```
-contactnexus.events (topic) --contact.#--> ai.contact-changes
-                                                | rejected after 3 tries
-                                                v
-contactnexus.events.dlx (direct) ---------> ai.contact-changes.dlq
+contactnexus.events (topic) --contact.#-----> ai.contact-changes
+                            --interaction.#-->        | rejected after 3 tries
+                                                      v
+contactnexus.events.dlx (direct) ----------> ai.contact-changes.dlq
 ```
 
+`contactnexus.events` is owned by ContactNexus-Service; Debezium publishes its outbox rows there with routing key = event type (`contact.updated`, `interaction.logged`, ...). It is declared here too, with the same arguments, so this service can start on an empty broker. The queue, DLQ and bindings belong to this service.
+
 - JSON messages (`JacksonJsonMessageConverter`).
+- Messages: [`ContactEvent`](src/main/java/com/sachingupta/contactnexus/ai/events/ContactEvent.java) (`eventId`, `eventType`, `aggregateType`, `aggregateId`, `occurredAt`, `payload`). Debezium sends no content-type; the converter treats that as JSON.
+- [`ContactEventListener`](src/main/java/com/sachingupta/contactnexus/ai/events/ContactEventListener.java) dead-letters an event without id or type straight away and hands the rest to a `ContactEventHandler`. The current handler only logs metadata (never the payload, which holds contact PII). Delivery is at-least-once, so the real handler must be idempotent on `eventId`.
 - Listener: prefetch 10, 3 attempts with backoff (2 s, 4 s, capped at 10 s), then dead-lettered (`default-requeue-rejected: false`) instead of requeued forever.
 
 ## Run locally
@@ -115,7 +119,8 @@ The service listens on `PORT` (default `8081`; ContactNexus-Service uses 8080). 
 ```
 
 - `ParameterStoreGuardTest` runs the real Spring Cloud AWS property source with a mocked `SsmClient`. It checks that `?prefix=` maps parameters correctly, that a missing parameter stops startup (and its name appears in the error without leaking any value), and that fallback values don't satisfy the guard.
-- `ContactnexusAiApplicationTests` boots the full context with Parameter Store off and checks the Groq and RabbitMQ settings.
+- `ContactnexusAiApplicationTests` boots the full context with Parameter Store off and checks the Groq and RabbitMQ settings and the queue bindings.
+- `ContactEventListenerTest` converts a Debezium-shaped message (no content-type) into a `ContactEvent` and checks that incomplete events are dead-lettered.
 
 ## License
 

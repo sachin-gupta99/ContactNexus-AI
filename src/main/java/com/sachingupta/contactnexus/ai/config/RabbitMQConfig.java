@@ -2,6 +2,7 @@ package com.sachingupta.contactnexus.ai.config;
 
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.ExchangeBuilder;
 import org.springframework.amqp.core.Queue;
@@ -19,14 +20,16 @@ import org.springframework.context.annotation.Configuration;
  * Store; listener retries and dead-lettering are in application.yml.
  *
  * <pre>
- * contactnexus.events (topic) --contact.#--> ai.contact-changes
- *                                                 | rejected after retries
- *                                                 v
- * contactnexus.events.dlx (direct) ---------> ai.contact-changes.dlq
+ * contactnexus.events (topic) --contact.#-----> ai.contact-changes
+ *                             --interaction.#-->        | rejected after retries
+ *                                                       v
+ * contactnexus.events.dlx (direct) ----------> ai.contact-changes.dlq
  * </pre>
  *
  * Declarations are idempotent: RabbitAdmin creates anything missing when the
  * first connection opens, and leaves existing objects alone if they match.
+ * {@code contactnexus.events} is owned by ContactNexus-Service; it is declared
+ * here too (same arguments) so this service can start on an empty broker.
  */
 @Configuration
 @EnableConfigurationProperties(MessagingProperties.class)
@@ -55,10 +58,13 @@ public class RabbitMQConfig {
         return QueueBuilder.durable(props.contactChangesDlq()).build();
     }
 
+    /** One binding per routing key pattern (contact.#, interaction.#, ...). */
     @Bean
-    Binding contactChangesBinding(Queue contactChangesQueue, TopicExchange eventsExchange,
-                                  MessagingProperties props) {
-        return BindingBuilder.bind(contactChangesQueue).to(eventsExchange).with(props.contactChangesRoutingKey());
+    Declarables contactChangesBindings(Queue contactChangesQueue, TopicExchange eventsExchange,
+                                       MessagingProperties props) {
+        return new Declarables(props.contactChangesRoutingKeys().stream()
+                .map(key -> BindingBuilder.bind(contactChangesQueue).to(eventsExchange).with(key))
+                .toList());
     }
 
     @Bean

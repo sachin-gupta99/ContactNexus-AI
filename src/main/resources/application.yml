@@ -75,13 +75,16 @@ spring:
           multiplier: 2
           max-interval: 10s
 
-# Topology this service consumes. Exchanges are shared with ContactNexus-Service;
-# the queues belong to this service.
+# Topology this service consumes. The events exchange is owned by
+# ContactNexus-Service (Debezium publishes its outbox rows there, routing key =
+# event type such as contact.updated); the queues belong to this service.
 app:
   messaging:
     exchange: contactnexus.events
     contact-changes-queue: ai.contact-changes
-    contact-changes-routing-key: "contact.#"
+    contact-changes-routing-keys:
+      - "contact.#"
+      - "interaction.#"
     dead-letter-exchange: contactnexus.events.dlx
     contact-changes-dlq: ai.contact-changes.dlq
 
