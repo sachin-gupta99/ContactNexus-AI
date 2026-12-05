@@ -112,6 +112,14 @@ The service listens on `PORT` (default `8081`; ContactNexus-Service uses 8080). 
 | `RABBITMQ_ADDRESSES` | `amqp://guest:guest@localhost:5672` | Local fallback when Parameter Store is off |
 | `PORT` | `8081` | HTTP port |
 
+## Deploy (Render)
+
+[`render.yaml`](render.yaml) defines a free Docker web service, `contactnexus-ai`. It is built from [`Dockerfile`](Dockerfile), and its health check is `/actuator/health/liveness`.
+
+Render holds only `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, and they belong to a dedicated IAM user, `contactnexus-ai`, whose only permission is `ssm:GetParametersByPath` on `/ContactNexus/ai/*`. Both parameters from [Parameter Store](#parameter-store) must exist before the first deploy, or `ParameterStoreGuard` stops startup.
+
+Free instances sleep after 15 minutes without HTTP traffic. That is safe: `ai.contact-changes` is durable, so events wait in RabbitMQ and are consumed when the instance next wakes.
+
 ## Tests
 
 ```bash
