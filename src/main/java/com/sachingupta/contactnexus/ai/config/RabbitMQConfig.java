@@ -8,16 +8,24 @@ import org.springframework.amqp.core.ExchangeBuilder;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.sachingupta.contactnexus.ai.service.ParameterStoreService;
+
+import javax.net.ssl.SSLContext;
+import java.net.URI;
+
 /**
- * RabbitMQ topology for this service. The connection itself is Spring Boot's
- * auto-configuration, fed by {@code spring.rabbitmq.addresses} from Parameter
- * Store; listener retries and dead-lettering are in application.yml.
+ * RabbitMQ connection and topology for this service. The connection URI is read
+ * from Parameter Store; listener retries and dead-lettering are in application.yml
+ * (Boot's listener factory and RabbitTemplate still auto-configure on top of the
+ * ConnectionFactory below).
  *
  * <pre>
  * contactnexus.events (topic) --contact.#-----> ai.contact-changes
@@ -32,8 +40,40 @@ import org.springframework.context.annotation.Configuration;
  * here too (same arguments) so this service can start on an empty broker.
  */
 @Configuration
-@EnableConfigurationProperties(MessagingProperties.class)
+@EnableConfigurationProperties({MessagingProperties.class, RabbitMQProperties.class})
 public class RabbitMQConfig {
+
+    /**
+     * Connection from the AMQP URI in Parameter Store.
+     *
+     * <p>{@code setUri("amqps://...")} enables TLS with the RabbitMQ client's
+     * TrustEverythingTrustManager: encrypted, but any certificate is accepted. So for
+     * amqps the URI is applied as plain amqp (host, credentials, vhost, explicit port)
+     * and TLS is switched on here with the JVM's default trust store plus hostname
+     * verification, so the broker's certificate is actually checked. With no explicit
+     * port it uses 5671.
+     */
+    @Bean
+    public ConnectionFactory connectionFactory(RabbitMQProperties rabbit, ParameterStoreService parameterStore)
+            throws Exception {
+        return new CachingConnectionFactory(rabbitConnectionFactory(parameterStore.getParameterValue(rabbit.uri())));
+    }
+
+    static com.rabbitmq.client.ConnectionFactory rabbitConnectionFactory(String uri) throws Exception {
+        com.rabbitmq.client.ConnectionFactory factory = new com.rabbitmq.client.ConnectionFactory();
+        URI parsed = URI.create(uri);
+        if ("amqps".equalsIgnoreCase(parsed.getScheme())) {
+            factory.setUri("amqp" + uri.substring("amqps".length()));
+            if (parsed.getPort() == -1) {
+                factory.setPort(com.rabbitmq.client.ConnectionFactory.DEFAULT_AMQP_OVER_SSL_PORT);
+            }
+            factory.useSslProtocol(SSLContext.getDefault());
+            factory.enableHostnameVerification();
+        } else {
+            factory.setUri(uri);
+        }
+        return factory;
+    }
 
     @Bean
     TopicExchange eventsExchange(MessagingProperties props) {
