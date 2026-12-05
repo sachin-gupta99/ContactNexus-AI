@@ -34,7 +34,7 @@ public class ParameterStoreGuard {
     static final Map<String, String> REQUIRED = new LinkedHashMap<>();
 
     static {
-        REQUIRED.put("spring.ai.openai.api-key", "/ContactNexus/ai/groq/api-key");
+        REQUIRED.put("spring.ai.openai.api-key", "/ContactNexus/ai/groq/apiKey");
         REQUIRED.put("spring.rabbitmq.addresses", "/ContactNexus/ai/rabbitmq/addresses");
     }
 
