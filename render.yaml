@@ -1,0 +1,30 @@
+# Render Blueprint for ContactNexus-AI. Docs: https://render.com/docs/blueprint-spec
+#
+# Secrets are not here or on Render: the Groq key and the RabbitMQ URI come
+# from AWS SSM Parameter Store (/ContactNexus/ai/*, see README). Render only
+# holds the keys of an IAM user that can read that path and nothing else.
+
+services:
+  - type: web
+    name: contactnexus-ai
+    runtime: docker
+    # Free web services sleep after 15 min without inbound HTTP. The queue is
+    # durable, so events published meanwhile wait in RabbitMQ and are consumed
+    # on the next wake.
+    plan: free
+    # Closest Render region to CloudAMQP and SSM (both ap-south-1).
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    # Liveness, not /actuator/health: a RabbitMQ blip must not get the
+    # instance restarted (the listener reconnects on its own).
+    healthCheckPath: /actuator/health/liveness
+    envVars:
+      # IAM user allowed only ssm:GetParametersByPath on
+      # arn:aws:ssm:ap-south-1:<account>:parameter/ContactNexus/ai/*
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: SSM_REGION
+        value: ap-south-1
