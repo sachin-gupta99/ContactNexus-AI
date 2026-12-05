@@ -12,12 +12,11 @@
 	<artifactId>contactnexus-ai</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>contactnexus-ai</name>
-	<description>Agentic AI service for ContactNexus: Spring AI on Groq, RabbitMQ events, config from AWS SSM Parameter Store.</description>
+	<description>Agentic AI service for ContactNexus: Spring AI on Groq, RabbitMQ events, secrets read from AWS SSM Parameter Store.</description>
 	<properties>
 		<java.version>21</java.version>
 		<spring-ai.version>2.0.3</spring-ai.version>
-		<!-- 4.x targets Spring Boot 4.0 / Spring Cloud 2025.1 -->
-		<spring-cloud-aws.version>4.2.2</spring-cloud-aws.version>
+		<aws.sdk.version>2.60.0</aws.sdk.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -41,10 +40,17 @@
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-starter-model-openai</artifactId>
 		</dependency>
-		<!-- spring.config.import=aws-parameterstore:... (secrets load as normal properties) -->
+		<!-- AWS SSM Parameter Store: ParameterStoreService reads secrets by name -->
 		<dependency>
-			<groupId>io.awspring.cloud</groupId>
-			<artifactId>spring-cloud-aws-starter-parameter-store</artifactId>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>ssm</artifactId>
+			<exclusions>
+				<!-- Only the sync client is used; skip the Netty async transport -->
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 
 		<dependency>
@@ -83,9 +89,9 @@
 				<scope>import</scope>
 			</dependency>
 			<dependency>
-				<groupId>io.awspring.cloud</groupId>
-				<artifactId>spring-cloud-aws-dependencies</artifactId>
-				<version>${spring-cloud-aws.version}</version>
+				<groupId>software.amazon.awssdk</groupId>
+				<artifactId>bom</artifactId>
+				<version>${aws.sdk.version}</version>
 				<type>pom</type>
 				<scope>import</scope>
 			</dependency>

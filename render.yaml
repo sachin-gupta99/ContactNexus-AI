@@ -20,7 +20,7 @@ services:
     # instance restarted (the listener reconnects on its own).
     healthCheckPath: /actuator/health/liveness
     envVars:
-      # IAM user allowed only ssm:GetParametersByPath on
+      # IAM user allowed only ssm:GetParameter on
       # arn:aws:ssm:ap-south-1:<account>:parameter/ContactNexus/ai/*
       - key: AWS_ACCESS_KEY_ID
         sync: false
