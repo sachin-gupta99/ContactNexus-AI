@@ -58,7 +58,7 @@ SecureStrings encrypted with the default `aws/ssm` key need nothing more. A cust
 [`ChatModelConfig`](src/main/java/com/sachingupta/contactnexus/ai/config/ChatModelConfig.java) builds Spring AI's `OpenAiChatModel`, pointed at Groq's OpenAI-compatible API ([docs](https://docs.spring.io/spring-ai/reference/2.0/api/chat/groq-chat.html)). Settings are under `groq.*`:
 
 - `base-url: https://api.groq.com/openai/v1`. Spring AI 2.0 needs the `/v1`; 1.x did not.
-- `chat-model`: `GROQ_CHAT_MODEL`, default `llama-3.3-70b-versatile`. See [Groq models](https://console.groq.com/docs/models); `openai/gpt-oss-120b` is a strong alternative for tool calling.
+- `chat-model`: `GROQ_CHAT_MODEL`, default `openai/gpt-oss-120b`. See [Groq models](https://console.groq.com/docs/models) and [deprecations](https://console.groq.com/docs/deprecations): `llama-3.3-70b-versatile`, the earlier default, was shut down on 2026-08-16.
 - `temperature: 0.3`.
 
 Every Spring AI model auto-config is off (`spring.ai.model.*=none`), so this is the only `ChatModel`.
@@ -151,7 +151,7 @@ The service listens on `PORT` (default `8081`; ContactNexus-Service uses 8080). 
 | --- | --- | --- |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | – | Credentials for Parameter Store (not needed with an IAM role) |
 | `SSM_REGION` | `ap-south-1` | Region the parameters live in |
-| `GROQ_CHAT_MODEL` | `llama-3.3-70b-versatile` | Groq model |
+| `GROQ_CHAT_MODEL` | `openai/gpt-oss-120b` | Groq model |
 | `CONTACTNEXUS_SERVICE_URL` | `http://localhost:8080` | ContactNexus-Service, which validates access tokens |
 | `PORT` | `8081` | HTTP port |
 
