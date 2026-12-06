@@ -1,7 +1,7 @@
 package com.sachingupta.contactnexus.ai;
 
-import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingModel;
-import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions;
+import com.sachingupta.contactnexus.ai.config.GeminiEmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingModel;
 import com.sachingupta.contactnexus.ai.service.ParameterStoreService;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
@@ -74,14 +74,16 @@ class ContactnexusAiApplicationTests {
     }
 
     @Autowired
-    GoogleGenAiTextEmbeddingModel embeddingModel;
+    EmbeddingModel embeddingModel;
 
     @Test
     void embeddingModelUsesGeminiDocumentSettings() {
-        assertThat(embeddingModel.options.getModel()).isEqualTo("gemini-embedding-001");
-        assertThat(embeddingModel.options.getDimensions()).isEqualTo(1024);
-        assertThat(embeddingModel.options.getTaskType())
-                .isEqualTo(GoogleGenAiTextEmbeddingOptions.TaskType.RETRIEVAL_DOCUMENT);
+        // GeminiEmbeddingModelTest checks these reach the request.
+        assertThat(embeddingModel).isInstanceOfSatisfying(GeminiEmbeddingModel.class, m -> {
+            assertThat(m.model()).isEqualTo("gemini-embedding-001");
+            assertThat(m.dimensions()).isEqualTo(1024);
+            assertThat(m.taskType()).isEqualTo("RETRIEVAL_DOCUMENT");
+        });
     }
 
     @Autowired
