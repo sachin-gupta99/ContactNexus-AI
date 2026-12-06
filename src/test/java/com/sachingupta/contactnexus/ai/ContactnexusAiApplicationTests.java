@@ -1,6 +1,7 @@
 package com.sachingupta.contactnexus.ai;
 
 import com.sachingupta.contactnexus.ai.service.ParameterStoreService;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -17,11 +18,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Boots the context without AWS or a broker: ParameterStoreService is replaced
- * by a stub before any config bean asks it for a value, and the listener
- * containers don't start, so nothing tries to reach RabbitMQ.
+ * Boots the context without AWS, a broker or a database: ParameterStoreService is
+ * replaced by a stub before any config bean asks it for a value, the listener
+ * containers don't start, and Flyway is off, so nothing connects anywhere.
  */
-@SpringBootTest(properties = "spring.rabbitmq.listener.simple.auto-startup=false")
+@SpringBootTest(properties = {
+        "spring.rabbitmq.listener.simple.auto-startup=false",
+        // No database here; the DataSources are built but never connect.
+        "spring.flyway.enabled=false",
+})
 class ContactnexusAiApplicationTests {
 
     @TestBean
@@ -32,6 +37,12 @@ class ContactnexusAiApplicationTests {
         when(stub.getParameterValue("/ContactNexus/ai/groq/apiKey")).thenReturn("test-key");
         when(stub.getParameterValue("/ContactNexus/ai/rabbitmq/addresses"))
                 .thenReturn("amqp://guest:guest@localhost:5672");
+        when(stub.getParameterValue("/ContactNexus/ai/database/url"))
+                .thenReturn("jdbc:postgresql://localhost:5432/contact-nexus-ai");
+        when(stub.getParameterValue("/ContactNexus/ai/database/directUrl"))
+                .thenReturn("jdbc:postgresql://localhost:5432/contact-nexus-ai");
+        when(stub.getParameterValue("/ContactNexus/ai/database/username")).thenReturn("test");
+        when(stub.getParameterValue("/ContactNexus/ai/database/password")).thenReturn("test");
         return stub;
     }
 
@@ -57,6 +68,15 @@ class ContactnexusAiApplicationTests {
     void buildsGroqChatModelFromParameterStoreKey() {
         assertThat(chatModel).isInstanceOf(OpenAiChatModel.class);
         assertThat(chatModel.getDefaultOptions().getModel()).isEqualTo("llama-3.3-70b-versatile");
+    }
+
+    @Autowired
+    HikariDataSource dataSource;
+
+    @Test
+    void buildsDataSourceFromParameterStoreCredentials() {
+        assertThat(dataSource.getJdbcUrl()).isEqualTo("jdbc:postgresql://localhost:5432/contact-nexus-ai");
+        assertThat(dataSource.getUsername()).isEqualTo("test");
     }
 
     @Test

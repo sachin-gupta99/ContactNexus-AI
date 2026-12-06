@@ -84,6 +84,37 @@ ContactNexus-Service owns `contactnexus.events`. Debezium publishes its outbox r
 - The current handler only logs metadata, never the payload (it holds contact PII). Delivery is at-least-once, so the real handler must be idempotent on `eventId`.
 - Listener: prefetch 10, then 3 attempts with backoff (2 s, 4 s, capped at 10 s). After that the message is dead-lettered (`default-requeue-rejected: false`), not requeued forever.
 
+### Vector store (Postgres + pgvector)
+
+The AI service has its own database, `contact-nexus-ai`, and its own role, `contact-nexus-ai`, in the same Neon project as ContactNexus-Service. It is filled only from RabbitMQ events, never by reading the Service's tables. The role was created in the Neon console, so it belongs to `neon_superuser`, which can technically read every database in the project. Real isolation would need a role created with plain SQL. [`DataSourceConfig`](src/main/java/com/sachingupta/contactnexus/ai/config/DataSourceConfig.java) builds two DataSources from Parameter Store: a Hikari pool on Neon's pooled endpoint for the app, and an unpooled one on the direct endpoint for Flyway (its advisory lock needs a real session).
+
+| SSM parameter | Value |
+| --- | --- |
+| `/ContactNexus/ai/database/url` | `jdbc:postgresql://<endpoint>-pooler.<region>.aws.neon.tech/contact-nexus-ai?sslmode=require&channelBinding=require` |
+| `/ContactNexus/ai/database/directUrl` | The same URL without `-pooler` |
+| `/ContactNexus/ai/database/username` | `contact-nexus-ai` |
+| `/ContactNexus/ai/database/password` | That role's password |
+
+Keep `user` and `password` out of the URLs. Neon's console connection string embeds them, and the JDBC driver uses URL values over the username and password parameters.
+
+[`V1__vector_store.sql`](src/main/resources/db/migration/V1__vector_store.sql) creates `document_chunk`. Each row is one retrievable chunk: `owner_id`, source (`contact` / `interaction` / `profile`, plus id), `content`, `metadata`, and a 1024-dimension `embedding` (Amazon Titan Text Embeddings V2). It has three indexes:
+
+- HNSW on `embedding` (cosine) for semantic search.
+- GIN on a generated `tsvector` for keyword search. Combining the two gives hybrid search.
+- `(owner_id, source_type, source_id)` for per-user filtering and deletes.
+
+Every query must filter on `owner_id` from the caller's JWT. `source_version_at` lets the event handler drop stale or redelivered events.
+
+One-time setup on Neon, as `neondb_owner` while connected to `contact-nexus-ai`:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+GRANT CONNECT, TEMPORARY ON DATABASE "contact-nexus-ai" TO "contact-nexus-ai";
+GRANT USAGE, CREATE ON SCHEMA public TO "contact-nexus-ai";
+```
+
+Flyway then runs as `contact-nexus-ai`, so that role owns the tables it creates.
+
 ## Run locally
 
 With AWS credentials (`aws configure`) that can read the parameters above:
