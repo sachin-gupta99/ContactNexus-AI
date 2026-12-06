@@ -68,6 +68,14 @@ database:
   username: /ContactNexus/ai/database/username
   password: /ContactNexus/ai/database/password
 
+contactnexus:
+  service:
+    # ContactNexus-Service, which validates access tokens (GET /api/v1/auth/verify).
+    base-url: ${CONTACTNEXUS_SERVICE_URL:http://localhost:8080}
+    connect-timeout: 5s
+    # Long on purpose: on Render free the Service may be waking up.
+    read-timeout: 60s
+
 # Topology this service consumes. The events exchange is owned by
 # ContactNexus-Service (Debezium publishes its outbox rows there, routing key =
 # event type such as contact.updated); the queues belong to this service.

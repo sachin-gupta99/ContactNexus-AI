@@ -28,3 +28,6 @@ services:
         sync: false
       - key: SSM_REGION
         value: ap-south-1
+      # Validates chat users' access tokens (GET /api/v1/auth/verify). Not a secret.
+      - key: CONTACTNEXUS_SERVICE_URL
+        value: https://contactnexus-service.onrender.com

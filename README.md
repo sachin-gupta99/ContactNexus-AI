@@ -2,7 +2,7 @@
 
 Agentic AI service for [ContactNexus](https://github.com/sachin-gupta99/ContactNexus-Service). Spring Boot 4 + Java 21 + Spring AI, with chat on Groq, contact change events over RabbitMQ, and secrets read from AWS SSM Parameter Store.
 
-> Status: configuration only (Parameter Store, Groq, RabbitMQ). The agent, RAG and CDC pieces come next.
+> Status: authenticated chat endpoint with a plain Groq reply, plus Parameter Store, RabbitMQ and the pgvector store. Retrieval, tools and the CDC-to-embeddings pipeline come next.
 
 ## Stack
 
@@ -115,6 +115,24 @@ GRANT USAGE, CREATE ON SCHEMA public TO "contact-nexus-ai";
 
 Flyway then runs as `contact-nexus-ai`, so that role owns the tables it creates.
 
+## Chat API
+
+`POST /api/v1/chat` with `Authorization: Bearer <access token>` and body `{"message": "..."}` (1 to 4,000 characters after trimming). It returns `{"reply": "..."}`, a plain Groq answer for now; it isn't streamed.
+
+**Auth.** The UI sends the same access token it uses for ContactNexus-Service. [`TokenVerificationFilter`](src/main/java/com/sachingupta/contactnexus/ai/auth/TokenVerificationFilter.java) guards every request except actuator and `/error` (deny by default, matched on the decoded path, so `/%61pi/...` or `/api;x=1/...` can't slip past) and asks ContactNexus-Service whether the token is valid (`GET /api/v1/auth/verify`). This service never holds the JWT secret. The verified user reaches controllers as a `VerifiedUser` parameter, which is the only trusted source of the user id.
+
+Successful checks are cached for 60 seconds, keyed by the token's SHA-256, so a conversation costs one call to the Service per minute. Trade-off: a deleted account keeps working for up to 60 seconds. Failed checks aren't cached. The Service call runs outside the cache, so one slow check never blocks other users.
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 401 | `missing_token` | No `Bearer` token |
+| 401 | `invalid_token` | The Service rejected the token (401, 403 or another 4xx) |
+| 503 | `auth_unavailable` | The Service is unreachable, timed out, answered 5xx or 429, or returned no user. Retry; don't sign the user out |
+| 400 | `invalid_request` | Blank, too long, missing or unparseable message |
+| 503 | `model_unavailable` | The Groq call failed (rate limit, timeout, 5xx) or returned no answer. Retry |
+
+Timeouts are 5 s to connect and 60 s to read, because on Render free the Service may be waking up.
+
 ## Run locally
 
 With AWS credentials (`aws configure`) that can read the parameters above:
@@ -134,6 +152,7 @@ The service listens on `PORT` (default `8081`; ContactNexus-Service uses 8080). 
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | – | Credentials for Parameter Store (not needed with an IAM role) |
 | `SSM_REGION` | `ap-south-1` | Region the parameters live in |
 | `GROQ_CHAT_MODEL` | `llama-3.3-70b-versatile` | Groq model |
+| `CONTACTNEXUS_SERVICE_URL` | `http://localhost:8080` | ContactNexus-Service, which validates access tokens |
 | `PORT` | `8081` | HTTP port |
 
 ## Deploy (Render)
@@ -153,6 +172,10 @@ Free instances sleep after 15 minutes without HTTP traffic. That is safe: `ai.co
 - `ContactnexusAiApplicationTests` boots the full context with a stubbed `ParameterStoreService` (no AWS, no broker). It checks the queue bindings and that the Groq chat model and the RabbitMQ connection are built from Parameter Store values.
 - `ParameterStoreServiceTest` checks against a mocked `SsmClient` that values are decrypted and that a missing parameter fails with its name and region.
 - `RabbitMQConfigTest` checks that `amqps://` gets TLS and port 5671 (or the URI's port), and that `amqp://` stays plain.
+- `ContactNexusServiceClientTest` maps the Service's answers (200, 4xx, 429, 5xx, a 200 without a user) to a user, an invalid token or "unavailable", and checks that no error message contains the token.
+- `TokenVerifierTest` checks the 60-second cache (hit, separate tokens, failures not cached) and that a slow check doesn't block another.
+- `TokenVerificationFilterTest` covers missing, malformed, invalid and unverifiable tokens, the happy path, actuator passing through, and encoded or unusual paths still needing a token.
+- `ChatControllerTest` (MockMvc, real filter, mocked model and verifier) covers a reply, 401 without a token, 400 for invalid bodies, and 503 when the model fails or returns nothing.
 - `ContactEventListenerTest` converts a Debezium-shaped message (no content-type) into a `ContactEvent` and checks that incomplete events are dead-lettered.
 
 ## License
