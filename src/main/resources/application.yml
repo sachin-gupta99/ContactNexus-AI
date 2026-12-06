@@ -60,6 +60,14 @@ rabbitmq:
   # SSM parameter holding amqps://user:password@host/vhost (CloudAMQP format).
   uri: /ContactNexus/ai/rabbitmq/addresses
 
+# Vector store: the AI service's own Neon database (contact-nexus-ai), built in
+# DataSourceConfig. Same layout as ContactNexus-Service's /ContactNexus/database/*.
+database:
+  url: /ContactNexus/ai/database/url              # jdbc:postgresql://<ep>-pooler.../contact-nexus-ai?sslmode=require
+  direct-url: /ContactNexus/ai/database/directUrl # same without -pooler, for Flyway
+  username: /ContactNexus/ai/database/username
+  password: /ContactNexus/ai/database/password
+
 # Topology this service consumes. The events exchange is owned by
 # ContactNexus-Service (Debezium publishes its outbox rows there, routing key =
 # event type such as contact.updated); the queues belong to this service.
