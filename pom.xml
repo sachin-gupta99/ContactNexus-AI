@@ -40,6 +40,12 @@
 			<groupId>org.springframework.ai</groupId>
 			<artifactId>spring-ai-starter-model-openai</artifactId>
 		</dependency>
+		<!-- Brings the google-genai SDK (BOM-managed version) that GeminiEmbeddingModel calls.
+		     Its own GoogleGenAiTextEmbeddingModel isn't used: 2.0.3 drops the task type. -->
+		<dependency>
+			<groupId>org.springframework.ai</groupId>
+			<artifactId>spring-ai-google-genai-embedding</artifactId>
+		</dependency>
 		<!-- AWS SSM Parameter Store: ParameterStoreService reads secrets by name -->
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>
