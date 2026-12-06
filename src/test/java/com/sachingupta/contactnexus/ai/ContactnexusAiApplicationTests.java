@@ -1,5 +1,7 @@
 package com.sachingupta.contactnexus.ai;
 
+import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingModel;
+import org.springframework.ai.google.genai.text.GoogleGenAiTextEmbeddingOptions;
 import com.sachingupta.contactnexus.ai.service.ParameterStoreService;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,7 @@ class ContactnexusAiApplicationTests {
     static ParameterStoreService parameterStore() {
         ParameterStoreService stub = mock(ParameterStoreService.class);
         when(stub.getParameterValue("/ContactNexus/ai/groq/apiKey")).thenReturn("test-key");
+        when(stub.getParameterValue("/ContactNexus/ai/gemini/apiKey")).thenReturn("test-key");
         when(stub.getParameterValue("/ContactNexus/ai/rabbitmq/addresses"))
                 .thenReturn("amqp://guest:guest@localhost:5672");
         when(stub.getParameterValue("/ContactNexus/ai/database/url"))
@@ -68,6 +71,17 @@ class ContactnexusAiApplicationTests {
     void buildsGroqChatModelFromParameterStoreKey() {
         assertThat(chatModel).isInstanceOf(OpenAiChatModel.class);
         assertThat(chatModel.getDefaultOptions().getModel()).isEqualTo("openai/gpt-oss-120b");
+    }
+
+    @Autowired
+    GoogleGenAiTextEmbeddingModel embeddingModel;
+
+    @Test
+    void embeddingModelUsesGeminiDocumentSettings() {
+        assertThat(embeddingModel.options.getModel()).isEqualTo("gemini-embedding-001");
+        assertThat(embeddingModel.options.getDimensions()).isEqualTo(1024);
+        assertThat(embeddingModel.options.getTaskType())
+                .isEqualTo(GoogleGenAiTextEmbeddingOptions.TaskType.RETRIEVAL_DOCUMENT);
     }
 
     @Autowired
