@@ -67,7 +67,7 @@ class ContactnexusAiApplicationTests {
     @Test
     void buildsGroqChatModelFromParameterStoreKey() {
         assertThat(chatModel).isInstanceOf(OpenAiChatModel.class);
-        assertThat(chatModel.getDefaultOptions().getModel()).isEqualTo("llama-3.3-70b-versatile");
+        assertThat(chatModel.getDefaultOptions().getModel()).isEqualTo("openai/gpt-oss-120b");
     }
 
     @Autowired
