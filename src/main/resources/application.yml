@@ -52,7 +52,8 @@ groq:
   # Groq exposes an OpenAI-compatible API.
   base-url: https://api.groq.com/openai/v1
   # Production models: https://console.groq.com/docs/models
-  chat-model: ${GROQ_CHAT_MODEL:llama-3.3-70b-versatile}
+  # llama-3.3-70b-versatile was shut down on 2026-08-16 (https://console.groq.com/docs/deprecations).
+  chat-model: ${GROQ_CHAT_MODEL:openai/gpt-oss-120b}
   # Low temperature: the agent mostly answers from data and calls tools.
   temperature: 0.3
 
