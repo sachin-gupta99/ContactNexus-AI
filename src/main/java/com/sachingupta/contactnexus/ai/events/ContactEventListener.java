@@ -5,6 +5,8 @@ import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 /**
  * Consumes {@code ai.contact-changes}. The body is JSON without a content-type
  * header (Debezium sets none); the Jackson converter accepts that and maps it
@@ -18,7 +20,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class ContactEventListener {
 
-    private final ContactEventHandler handler;
+    /** Every handler sees every event; each must be idempotent, since a retry re-runs all of them. */
+    private final List<ContactEventHandler> handlers;
 
     @RabbitListener(queues = "${app.messaging.contact-changes-queue}")
     void onEvent(ContactEvent event) {
@@ -26,6 +29,8 @@ class ContactEventListener {
             // Retrying can't fix a malformed event.
             throw new AmqpRejectAndDontRequeueException("Incomplete contact event: " + event.eventId());
         }
-        handler.handle(event);
+        for (ContactEventHandler handler : handlers) {
+            handler.handle(event);
+        }
     }
 }

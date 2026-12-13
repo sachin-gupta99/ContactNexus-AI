@@ -30,7 +30,8 @@ class ContactEventListenerTest {
             }""";
 
     private final ContactEventHandler handler = mock(ContactEventHandler.class);
-    private final ContactEventListener listener = new ContactEventListener(handler);
+    private final ContactEventHandler other = mock(ContactEventHandler.class);
+    private final ContactEventListener listener = new ContactEventListener(java.util.List.of(handler, other));
 
     @Test
     void convertsADebeziumMessageWithoutContentType() {
@@ -59,6 +60,7 @@ class ContactEventListenerTest {
         listener.onEvent(event);
 
         verify(handler).handle(event);
+        verify(other).handle(event);
     }
 
     @Test
@@ -67,7 +69,7 @@ class ContactEventListenerTest {
                 .isInstanceOf(AmqpRejectAndDontRequeueException.class);
         assertThatThrownBy(() -> listener.onEvent(event(UUID.randomUUID(), " ")))
                 .isInstanceOf(AmqpRejectAndDontRequeueException.class);
-        verifyNoInteractions(handler);
+        verifyNoInteractions(handler, other);
     }
 
     private static ContactEvent event(UUID id, String type) {
