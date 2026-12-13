@@ -4,8 +4,9 @@ spring:
 
   # ---------------------------------------------------------------------------
   # Spring AI: every model auto-configuration is off. ChatModelConfig builds the
-  # Groq chat model itself, because its key comes from Parameter Store
-  # (ParameterStoreService) and not from a Spring property.
+  # Groq chat model and EmbeddingModelConfig the Gemini embedding model, because
+  # their keys come from Parameter Store (ParameterStoreService), not from Spring
+  # properties.
   # https://docs.spring.io/spring-ai/reference/2.0/api/chat/groq-chat.html
   # ---------------------------------------------------------------------------
   ai:
@@ -56,6 +57,13 @@ groq:
   chat-model: ${GROQ_CHAT_MODEL:openai/gpt-oss-120b}
   # Low temperature: the agent mostly answers from data and calls tools.
   temperature: 0.3
+
+gemini:
+  api-key: /ContactNexus/ai/gemini/apiKey
+  # https://ai.google.dev/gemini-api/docs/embeddings
+  embedding-model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+  # Must match document_chunk.embedding vector(1024).
+  dimensions: 1024
 
 rabbitmq:
   # SSM parameter holding amqps://user:password@host/vhost (CloudAMQP format).
